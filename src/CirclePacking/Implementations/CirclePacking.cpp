@@ -20,12 +20,20 @@
 #include <algorithm>
 #include <iostream>
 #include <chrono>
+#include <stdexcept>
 
 using std::vector;
 using std::unordered_map;
 using std::array;
 using std::sqrt;
 using std::pow;
+
+namespace {
+    double boundaryAngle(double a, double b, double rho) {
+        double sineSquared = a*b / ((rho-a)*(rho-b));
+        return 2*std::asin(sqrt(std::clamp(sineSquared, 0.0, 1.0)));
+    }
+}
 
 
 // These could eventually be replaced with templating
@@ -81,6 +89,9 @@ CirclePacking::CirclePacking(const PlanarEmbedding& planeGraph) {
 //      Use this to calculate effective radius of every vertex
 void CirclePacking::pack() {
 
+    vector<Vertex*> originalOrder = vertices;
+    for (Vertex* vertex : vertices) vertex->position[2] = 0;
+
     // Packing algorithm requires a somewhat (ignore exterior face) maximal planar graph
     vector<Vertex*> addedVertices = triangulate();
 
@@ -91,14 +102,26 @@ void CirclePacking::pack() {
     std::cout << "Starting Packing..." << std::endl;
     std::chrono::steady_clock::time_point begin = std::chrono::steady_clock::now();
 
-    // Full Approximation
-    // The paper describes stopping after a certain visual threshold has been met instead 
-    // of a set number of iterations. 
-    for (int i=0 ; i<75 ; i++) {
-
+    // With three boundary circles we can fix the symmetric placement once
+    // (Orick, Stephenson and Collins, section 3.2).
+    if (exteriorVertices.size() == 3) {
+        for (Vertex* vertex : exteriorVertices) setRadius(vertex, 0.5);
         placeExteriorCircles();
+    }
+
+    // Check geometric tangency, including the closing edge of the boundary.
+    bool tangent = false;
+    for (int i=0 ; i<500 ; i++) {
+
+        if (exteriorVertices.size() != 3) placeExteriorCircles();
         placeInteriorCircles();
         computeEffectiveRadii();
+
+        tangent = std::all_of(edges.begin(), edges.end(), [this](HalfEdge* edge) {
+            double sum = getRadius(edge->origin) + getRadius(edge->twin->origin);
+            return sum > 0 && std::abs(edge->length() - sum) <= 1e-11 * sum;
+        });
+        if (tangent) break;
     }
 
     std::chrono::steady_clock::time_point end = std::chrono::steady_clock::now();
@@ -106,9 +129,13 @@ void CirclePacking::pack() {
     std::cout << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count()/1000.0;
     std::cout << " seconds" << std::endl;
 
-    // Remove the circles which correspond vertices add during triangulation
-    for (int i=addedVertices.size()-1 ; i>=0 ; i--) {
-        deleteVertex(addedVertices[i]);
+    // Undo the fans and the temporary ordering used by the linear system.
+    for (auto it=addedVertices.rbegin() ; it!=addedVertices.rend() ; ++it) {
+        deleteVertex(*it);
+    }
+    vertices.swap(originalOrder);
+    if (!tangent) {
+        throw std::runtime_error("Circle packing did not converge in 500 iterations");
     }
 }
 
@@ -178,10 +205,12 @@ void CirclePacking::computeEffectiveRadii() {
 
     }
 
+    if (exteriorVertices.size() == 3) return;
+
     //Effective radii for exterior vertices:
     //  Aim has to be calculated
     //  there is degree-1 sectors
-    for (int i=interiorVertexCount ; i<vertices.size() ; i++) {
+    for (size_t i=interiorVertexCount ; i<vertices.size() ; i++) {
 
         double areaSum = 0;
         double aim = 0;
@@ -236,11 +265,10 @@ void CirclePacking::placeExteriorCircles() {
 
     double cummulativeAngle = 0;
 
-    for (int i=interiorVertexCount+1 ; i<vertices.size() ; i++) {
+    for (size_t i=interiorVertexCount+1 ; i<vertices.size() ; i++) {
 
         double radius = rho - getRadius(vertices[i]);
-        cummulativeAngle += std::acos(1 - 
-            (2 * getRadius(vertices[i-1]) * getRadius(vertices[i])) / (radius * (rho - getRadius(vertices[i-1]))));
+        cummulativeAngle += boundaryAngle(getRadius(vertices[i-1]), getRadius(vertices[i]), rho);
 
         vertices[i]->relocate({
             radius*std::cos(cummulativeAngle),
@@ -262,47 +290,33 @@ double CirclePacking::estimateBoundingRadius() const {
         [this](double s, Vertex* v) {
             return s + getRadius(v);
         });
+    // Each adjacent pair must fit across the diameter. Smaller trial
+    // radii give undefined angles, and coarse bisection leaves a visible seam.
     double lower = 0;
-    // double lower = *std::max_element(radii.begin() + interiorVertexCount,
-    //                                  radii.end());
-
-    double rho;
-    double approx;
-
-    for (int i=0 ; i<20 ; i++) {
-
-        rho = (upper+lower)/2;
-        approx = sumExteriorOverRho(rho) - 2*M_PI;
-
-        if (approx < 0) {
-
-            upper = rho;
-
-        } else {
-
-            lower = rho;
-        }
+    for (HalfEdge* edge : exteriorFace->edges()) {
+        lower = std::max(lower, getRadius(edge->origin) + getRadius(edge->twin->origin));
     }
 
-    return rho;
+    for (int i=0 ; i<55 ; i++) {
+        double rho = (upper+lower)/2;
+        if (rho == lower || rho == upper) break;
+        if (sumExteriorOverRho(rho) < 2*M_PI) upper = rho;
+        else lower = rho;
+    }
+    return (upper+lower)/2;
 }
 //
 double CirclePacking::sumExteriorOverRho(double rho) const {
 
     double sum = 0;
 
-    for (int i=interiorVertexCount ; i<vertices.size()-1 ; i++) {
-
-        sum += std::acos(1 - 
-            (2 * getRadius(vertices[i]) * getRadius(vertices[i+1])) / 
-            ((rho - getRadius(vertices[i])) * (rho - getRadius(vertices[i+1]))));
-
+    double previous = getRadius(vertices.back());
+    for (size_t i=interiorVertexCount ; i<vertices.size() ; i++) {
+        double radius = getRadius(vertices[i]);
+        sum += boundaryAngle(previous, radius, rho);
+        previous = radius;
     }
-
-    return sum + std::acos(1 - 
-        (2 * getRadius(vertices[vertices.size()-1]) * getRadius(vertices[interiorVertexCount])) / 
-        ((rho - getRadius(vertices[vertices.size()-1])) * (rho - getRadius(vertices[interiorVertexCount]))));
-
+    return sum;
 }
 //
 // This scales the entire circle to be packed in the unit disc.
@@ -361,7 +375,7 @@ Eigen::MatrixXd CirclePacking::transitionProbabilities() const {
     // This shouldn't get recreated every time, it does not change.
     // See comment in header file for why it exists 
     unordered_map<Vertex*, int> lookup;
-    for (int i=0 ; i<vertices.size() ; i++) {
+    for (size_t i=0 ; i<vertices.size() ; i++) {
 
         lookup[vertices[i]] = i;
     }
@@ -369,7 +383,7 @@ Eigen::MatrixXd CirclePacking::transitionProbabilities() const {
     Eigen::MatrixXd transitionProbabilities = Eigen::MatrixXd::Zero(vertices.size(), vertices.size());
 
     // Load the edge conductances into the matrix
-    for (int i=0 ; i<edges.size() ; i++) {
+    for (size_t i=0 ; i<edges.size() ; i++) {
 
         ConductanceEdge* edge = cast(edges[i]);
         transitionProbabilities(lookup[edge->origin], lookup[edge->twin->origin]) = edge->conductance;
@@ -398,7 +412,7 @@ void CirclePacking::placeInteriorCircles() {
 
     // Positions of exterior vertices
     Eigen::MatrixXd Zd = Eigen::MatrixXd::Zero(vertices.size()-interiorVertexCount, 2);
-    for (int i=interiorVertexCount ;  i<vertices.size() ; i++) {
+    for (size_t i=interiorVertexCount ;  i<vertices.size() ; i++) {
 
         Zd(i-interiorVertexCount, 0) = vertices[i]->position[0];
         Zd(i-interiorVertexCount, 1) = vertices[i]->position[1];
@@ -424,6 +438,14 @@ void CirclePacking::setRadius(Vertex* vertex, double rad) {
 double CirclePacking::getRadius(Vertex* vertex) const {
 
     return cast(vertex)->radius;
+}
+
+array<double, 3> CirclePacking::tangencyPoint(HalfEdge* edge) {
+    Vertex* a = edge->origin;
+    Vertex* b = edge->twin->origin;
+    double t = getRadius(a) / (getRadius(a) + getRadius(b));
+    return {a->position[0] + t*(b->position[0] - a->position[0]),
+            a->position[1] + t*(b->position[1] - a->position[1]), 0};
 }
 
 
