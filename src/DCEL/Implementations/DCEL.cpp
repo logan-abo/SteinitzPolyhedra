@@ -60,7 +60,7 @@ double distanceBetween(const Vertex* v, const Vertex* u) {
     double dy = v->position[1] - u->position[1];
     double dz = v->position[2] - u->position[2];
 
-    return sqrt(dx*dx + dy*dy + dy*dz);
+    return std::hypot(dx, dy, dz);
 
 }
 
@@ -153,23 +153,11 @@ void DCEL::buildFromEmbedding(const PlanarEmbedding& g) {
     }
 
     map<std::pair<int, int>, HalfEdge*> edgeMap;
-    std::pair<int, double> steepestLeftMostEdge = {-1, std::numeric_limits<double>::min()};
-
     //links vertices with a leaving edge and create half edges (with origins)
-    for (int u=0 ; u<vertices.size() ; u++) {
+    for (int u=0 ; u<g.order() ; u++) {
 
-        for (int v=0 ; v<g.degree(u) ; v++) {
-
-            HalfEdge* edge = new_halfEdge(vertices[u]);
-
-            edgeMap[std::make_pair(u, g.neighbors(u)[v])] = edge;
-
-            if (u==leftMostVertex.first && 
-                slope(vertices[u], vertices[v])>steepestLeftMostEdge.second) {
-
-                steepestLeftMostEdge.first = edges.size()-1;
-            }
-
+        for (int v : g.neighbors(u)) {
+            edgeMap[{u, v}] = new_halfEdge(vertices[u]);
         }
 
         vertices[u]->leaving = edges[edges.size()-1];
@@ -185,7 +173,10 @@ void DCEL::buildFromEmbedding(const PlanarEmbedding& g) {
             edgeMap[std::make_pair(ends.second, g.clockwiseNextFrom(ends.second, ends.first))];
     }
 
-    HalfEdge* exteriorEdge = edges[steepestLeftMostEdge.first];
+    // Neighbors are ordered by increasing polar angle. At the leftmost
+    // vertex the first outgoing edge has the unbounded face on its right.
+    int left = leftMostVertex.first;
+    HalfEdge* exteriorEdge = edgeMap.at({left, g.neighbors(left).front()});
 
     //create faces and match with half edges
     for (HalfEdge* edge : edges) {
@@ -254,7 +245,7 @@ vector<Vertex*> DCEL::triangulate() {
 
     vector<Vertex*> newVertices;
 
-    int i=0;
+    size_t i=0;
     while (i<faces.size()) {
         
         if (!faces[i]->isExterior && 
@@ -500,7 +491,7 @@ void DCEL::deleteVertex(Vertex* vertex) {
     newFace->edge = rimEdges[0];
 
     // Splice rim edges into new face
-    for (int i=1 ; i<rimEdges.size() ; i++) {
+    for (size_t i=1 ; i<rimEdges.size() ; i++) {
         rimEdges[i]->next = rimEdges[i-1];
         rimEdges[i]->face = newFace;
     }
@@ -511,10 +502,11 @@ void DCEL::deleteVertex(Vertex* vertex) {
         updateExteriorFace(newFace);
     } 
     else {
-        // Change newFace vertices to assure "leaving" wasnt deleted
+        // Preserve the exterior leaving edges used by the packing algorithm.
         for (HalfEdge* edge : rimEdges) {
-
-            edge->origin->leaving = edge;
+            if (!exteriorVertices.count(edge->origin)) {
+                edge->origin->leaving = edge;
+            }
         }
     }
 

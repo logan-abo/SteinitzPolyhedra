@@ -2,23 +2,16 @@
 # Project Settings
 # ==========================================
 
-TARGET_EXEC := steinitz_solver
+TARGET_EXEC := steinitz
 
 # Compiler
-CXX := g++
+CXX ?= g++
 
-# 1. EIGEN CONFIGURATION (Option B)
-# Pointing to C:/eigen-5.0.0 via the WSL mount point
-# Verify capitalization: Linux is case-sensitive!
-EIGEN_PATH := /mnt/c/eigen-5.0.0
+# Prefer the WSL checkout when available, otherwise use libeigen3-dev.
+EIGEN_PATH ?= $(if $(wildcard /mnt/c/eigen-5.0.0/Eigen/Core),/mnt/c/eigen-5.0.0,/usr/include/eigen3)
 
 # Compiler Flags
-# -I$(EIGEN_PATH) adds your Windows folder to the include path
-CXXFLAGS := -std=c++17 -Wall -Wextra -g -MMD -MP -I$(EIGEN_PATH)
-
-# Linker Flags
-# Since you installed SFML via apt, Linux knows where the libs are.
-LDFLAGS  := -lsfml-graphics -lsfml-window -lsfml-system
+CXXFLAGS ?= -Wall -Wextra -g
 
 # ==========================================
 # Directory Layout
@@ -33,10 +26,10 @@ BIN_DIR := bin
 # ==========================================
 
 # Find all .cpp files
-SRCS := $(shell find $(SRC_DIR) -name "*.cpp")
+SRCS := $(shell find $(SRC_DIR) -name "*.cpp") test/herschel.cpp
 
 # Create Object list
-OBJS := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
+OBJS := $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
 
 # Auto-discover "Interfaces" folders for headers
 INC_DIRS := $(shell find $(SRC_DIR) -type d -name "Interfaces")
@@ -51,20 +44,30 @@ INC_FLAGS := $(addprefix -I,$(INC_DIRS))
 
 all: $(BIN_DIR)/$(TARGET_EXEC)
 
+test: $(BIN_DIR)/$(TARGET_EXEC)
+	$< --headless
+
+herschel: $(BIN_DIR)/$(TARGET_EXEC)
+	$<
+
+export: $(BIN_DIR)/$(TARGET_EXEC)
+	$< --export steinitz.html
+
 $(BIN_DIR)/$(TARGET_EXEC): $(OBJS)
 	@mkdir -p $(dir $@)
 	@echo "Linking $@"
 	$(CXX) $(OBJS) -o $@ $(LDFLAGS)
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
+$(OBJ_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)
 	@echo "Compiling $<"
-	$(CXX) $(CXXFLAGS) $(INC_FLAGS) -c $< -o $@
+	$(CXX) -std=c++17 $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -I"$(EIGEN_PATH)" $(INC_FLAGS) -c $< -o $@
 
 clean:
 	@echo "Cleaning..."
 	rm -rf $(OBJ_DIR) $(BIN_DIR)
+	rm -f out/steinitz.html
 
 -include $(OBJS:.o=.d)
 
-.PHONY: all clean
+.PHONY: all clean test herschel export

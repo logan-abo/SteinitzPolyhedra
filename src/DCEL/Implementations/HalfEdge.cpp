@@ -6,8 +6,6 @@
 #include <cmath>
 
 using std::array;
-using std::sqrt;
-using std::pow;
 
 HalfEdge::HalfEdge() :
     origin(nullptr),
@@ -26,7 +24,7 @@ double HalfEdge::length() {
     array<double, 3> v1 = this->origin->position;
     array<double, 3> v2 = this->twin->origin->position;
 
-    return sqrt( pow(v1[0]-v2[0], 2) + pow(v1[1]-v2[1], 2) );
+    return std::hypot(v1[0]-v2[0], v1[1]-v2[1], v1[2]-v2[2]);
 
 }
 

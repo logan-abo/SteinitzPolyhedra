@@ -1,6 +1,16 @@
 *.exe
+*.o
+*.obj
+*.d
+*.a
+*.so
+*.dll
+*.lib
+*.pdb
+*.out
 
-# Ignore a specific folder
-bin/
-obj/
+/bin/
+/obj/
+/out/
+/ref/
 .vscode/
