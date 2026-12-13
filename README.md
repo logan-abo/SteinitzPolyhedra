@@ -12,9 +12,8 @@ make test
 make export
 ```
 
-Open **`out/steinitz.html`** in your browser. To build and launch the viewer in one step instead, run
-`make herschel` or `make && ./bin/steinitz`.
-This writes `out/steinitz.html` in the current directory and asks the default browser to open it.
+Run `make herschel` or `make && ./bin/steinitz`
+This writes `out/steinitz.html`
 
 If Eigen is outside `/usr/include/eigen3`, use
 `make export EIGEN_PATH=/path/to/eigen`.
@@ -29,17 +28,9 @@ Install the C/C++ extension, MinGW-w64 with GDB, and Eigen.
 - Linux `./bin/steinitz --export my-graph.html`
 - Windows `.\bin\steinitz.exe --export my-graph.html`
 
-## C++ viewer integration
+`ObjectViewer(graph).display()` takes a `DCEL&` and shows its graph. For the combined viewer, construct `PackingDisplay` after packing. Both classes support `display()` and `exportHtml(path)`.
 
-The executable includes `viewer.html.inc`, so rebuild after editing the template.
-
-`ObjectViewer(graph).display()` takes a `DCEL&` and shows its graph. For the
-combined viewer, construct `PackingDisplay` after packing. Both classes
-support `display()` and `exportHtml(path)`.
-
-Capture the flat view before `SteinitzPolyhedron` overwrites the positions.
-Supply that same DCEL in the same vertex order after projection so the 3D
-view uses the backend's actual vertices.
+## Demo
 
 ```cpp
 CirclePacking packing(planar);      // planar is a PlanarEmbedding
@@ -49,15 +40,6 @@ SteinitzPolyhedron polyhedron(packing);
 view.setPolyhedron(packing);
 view.exportHtml("steinitz.html");
 ```
-
-The display reads vertices in DCEL order and draws one edge per twin pair.
-It includes any triangulation vertices still present in the packed graph.
-All flat layers use the same fixed coordinates. Dual circles use face boundary
-contacts and the stored triangle inradius when available. A face with no
-common contact circle is skipped if the radial error exceeds 0.1% of the radius.
-
-Move the pointer over the drawing to rotate it. Both layers share the same
-rotation and the original DCEL coordinates stay unchanged.
 
 ## References
 
