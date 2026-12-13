@@ -7,10 +7,8 @@ TARGET_EXEC := steinitz_solver
 # Compiler
 CXX := g++
 
-# 1. EIGEN CONFIGURATION (Option B)
-# Pointing to C:/eigen-5.0.0 via the WSL mount point
-# Verify capitalization: Linux is case-sensitive!
-EIGEN_PATH := /mnt/c/eigen-5.0.0
+# Prefer the WSL checkout when available, otherwise use libeigen3-dev.
+EIGEN_PATH ?= $(if $(wildcard /mnt/c/eigen-5.0.0/Eigen/Core),/mnt/c/eigen-5.0.0,/usr/include/eigen3)
 
 # Compiler Flags
 # -I$(EIGEN_PATH) adds your Windows folder to the include path
@@ -37,6 +35,7 @@ SRCS := $(shell find $(SRC_DIR) -name "*.cpp")
 
 # Create Object list
 OBJS := $(SRCS:$(SRC_DIR)/%.cpp=$(OBJ_DIR)/%.o)
+HERSCHEL_OBJS := $(filter-out $(OBJ_DIR)/main_test.o,$(OBJS)) $(OBJ_DIR)/tests/herschel.o
 
 # Auto-discover "Interfaces" folders for headers
 INC_DIRS := $(shell find $(SRC_DIR) -type d -name "Interfaces")
@@ -50,6 +49,20 @@ INC_FLAGS := $(addprefix -I,$(INC_DIRS))
 # ==========================================
 
 all: $(BIN_DIR)/$(TARGET_EXEC)
+
+test: $(BIN_DIR)/herschel
+	$< --headless
+
+herschel: $(BIN_DIR)/herschel
+	$<
+
+$(BIN_DIR)/herschel: $(HERSCHEL_OBJS)
+	@mkdir -p $(dir $@)
+	$(CXX) $^ -o $@ $(LDFLAGS)
+
+$(OBJ_DIR)/tests/%.o: tests/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(INC_FLAGS) -c $< -o $@
 
 $(BIN_DIR)/$(TARGET_EXEC): $(OBJS)
 	@mkdir -p $(dir $@)
@@ -65,6 +78,6 @@ clean:
 	@echo "Cleaning..."
 	rm -rf $(OBJ_DIR) $(BIN_DIR)
 
--include $(OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(OBJ_DIR)/tests/herschel.d
 
-.PHONY: all clean
+.PHONY: all clean test herschel
