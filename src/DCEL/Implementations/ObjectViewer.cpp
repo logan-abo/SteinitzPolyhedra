@@ -72,44 +72,17 @@ void ObjectViewer::recomputeDisplayObjects() {
 
 void ObjectViewer::computeFaces() {
 
-    if (rotating) {
-        for (Vertex* vertex : object->vertices) {
-
-            vertex->position = rotate(vertex->position, 0.02, 0.03);
-        }
-    }
-
     for (Face* face : object->faces) {
+        if (face->normal()[2] <= 0) continue;
 
-        if (face->normal()[2] > 0) {
-
-            sf::ConvexShape* convex = new sf::ConvexShape();
-            convex->setOutlineThickness(1);
-            convex->setOutlineColor(sf::Color::Black);
-            convex->setFillColor(sf::Color::Transparent);
-
-            vector<array<double, 3>> points;
-
-            HalfEdge* start = face->edge;
-            HalfEdge* current = start;
-
-            do {
-
-                points.push_back(toWindowCoords(current->origin->position));
-                current = current->next;
-
-            } while ( current != start );
-
-            convex->setPointCount(points.size());
-
-            for (int i=0 ; i<points.size() ; i++) {
-
-                convex->setPoint(i, {points[i][0], points[i][1]});
-            }
-
-            drawableShapes.push_back(unique_ptr<sf::Drawable>(convex));
+        // Polygon outline joins form long spikes when seen nearly edge-on.
+        auto outline = std::make_unique<sf::VertexArray>(sf::LineStrip);
+        for (Vertex* vertex : face->vertices()) {
+            auto p = toWindowCoords(vertex->position);
+            outline->append(sf::Vertex(sf::Vector2f(p[0], p[1]), sf::Color::Black));
         }
-
+        outline->append((*outline)[0]);
+        drawableShapes.push_back(std::move(outline));
     }
 
 }
@@ -153,10 +126,16 @@ void ObjectViewer::computeIncircles() {
 
 void ObjectViewer::display() {
 
-    recomputeDisplayObjects();
+    // Keep the initial orientation available for inspecting mirror symmetry.
+    vector<array<double, 3>> initial;
+    if (rotating) {
+        for (Vertex* vertex : object->vertices) initial.push_back(vertex->position);
+    }
+    bool paused = false;
 
-    sf::RenderWindow window(sf::VideoMode({width, height}), "Object Viewer");
+    sf::RenderWindow window(sf::VideoMode(width, height), "Object Viewer");
     window.setFramerateLimit(60);
+    window.setKeyRepeatEnabled(false);
 
     while (window.isOpen()) {
 
@@ -167,7 +146,15 @@ void ObjectViewer::display() {
                 window.close();
             }
 
-            if (event.type == sf::Event::MouseButtonPressed) {
+            if (rotating && event.type == sf::Event::KeyPressed) {
+                if (event.key.code == sf::Keyboard::Space) paused = !paused;
+                if (event.key.code == sf::Keyboard::Home) {
+                    paused = true;
+                    for (size_t i=0 ; i<initial.size() ; i++) object->vertices[i]->relocate(initial[i]);
+                }
+            }
+
+            if (!rotating && event.type == sf::Event::MouseButtonPressed) {
 
                 int mouseX = sf::Mouse::getPosition(window).x;
                 int mouseY = sf::Mouse::getPosition(window).y;
@@ -185,6 +172,7 @@ void ObjectViewer::display() {
 
         }
 
+        if (!window.isOpen()) break;
         window.clear(sf::Color::White);
 
         recomputeDisplayObjects();
@@ -196,8 +184,14 @@ void ObjectViewer::display() {
         }
 
         window.display();
+        if (rotating && !paused) {
+            for (Vertex* vertex : object->vertices) {
+                vertex->position = rotate(vertex->position, 0.02, 0.03);
+            }
+        }
     }
 
+    for (size_t i=0 ; i<initial.size() ; i++) object->vertices[i]->relocate(initial[i]);
 }
 
 

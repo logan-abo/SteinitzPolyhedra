@@ -1,5 +1,4 @@
-#include <iostream>
-#include <fstream>
+#include <functional>
 #include <vector>
 #include <array>
 #include <iostream>
@@ -43,18 +42,17 @@ void PackingDisplay::recomputeShapes() {
 
 void PackingDisplay::computeCircles() {
 
-    for (int i=0 ; i<object->vertices.size() ; i++) {
+    for (Vertex* vertex : object->vertices) {
 
-        double radius = object->getRadius(object->vertices[i]) * scale;
-        array<double, 2> center = toWindowCoords({object->vertices[i]->position[0],
-                                                  object->vertices[i]->position[1]});
+        double radius = object->getRadius(vertex) * scale;
+        auto center = toWindowCoords({vertex->position[0], vertex->position[1]});
 
-        // FLIP ACROSS Y=X
         sf::Vector2f position(
             center[0]-radius, center[1]-radius
         );
 
-        sf::CircleShape* drawableCircle = new sf::CircleShape(radius);
+        // Keep the chord error below a pixel on the large boundary circles.
+        sf::CircleShape* drawableCircle = new sf::CircleShape(radius, 128);
 
         drawableCircle->setPosition(position);
 
@@ -68,34 +66,18 @@ void PackingDisplay::computeCircles() {
 
 void PackingDisplay::computeUnderlyingGraph() {
 
-    for (Face* face : object->faces) {
-
-        HalfEdge* start = face->edge;
-        HalfEdge* current = start;
-
-        sf::ConvexShape* convex = new sf::ConvexShape();
-        convex->setOutlineThickness(1);
-        convex->setOutlineColor(sf::Color::Black);
-        convex->setFillColor(sf::Color::Transparent);
-
-        vector<array<double, 2>> points;
-
-        do {
-
-            points.push_back(toWindowCoords({current->origin->position[0],current->origin->position[1]}));
-            current = current->next;
-
-        } while ( current != start );
-
-        convex->setPointCount(points.size());
-
-        for (int i=0 ; i<points.size() ; i++) {
-            convex->setPoint(i, {points[i][0], points[i][1]});
+    // Each pair of twins gives one segment. Outlining both adjacent faces
+    // instead produces double lines and spikes at narrow corners.
+    auto graph = std::make_unique<sf::VertexArray>(sf::Lines);
+    for (HalfEdge* edge : object->edges) {
+        if (std::less<HalfEdge*>()(edge, edge->twin)) {
+            for (Vertex* vertex : {edge->origin, edge->twin->origin}) {
+                auto p = toWindowCoords({vertex->position[0], vertex->position[1]});
+                graph->append(sf::Vertex(sf::Vector2f(p[0], p[1]), sf::Color::Black));
+            }
         }
-
-        drawableShapes.push_back(unique_ptr<sf::Drawable>(convex));
-
     }
+    drawableShapes.push_back(std::move(graph));
 }
 
 void PackingDisplay::computeIncircles() {
@@ -144,7 +126,8 @@ void PackingDisplay::display() {
 
     recomputeShapes();
 
-    sf::RenderWindow window(sf::VideoMode({width, height}), "Circle Packing");
+    sf::RenderWindow window(sf::VideoMode(width, height), "Circle Packing");
+    window.setFramerateLimit(60);
 
     while (window.isOpen()) {
 
