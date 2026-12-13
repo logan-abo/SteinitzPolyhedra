@@ -23,6 +23,33 @@ Point to the directory containing `Eigen/Dense`.
 
 Install the C/C++ extension, MinGW-w64 with GDB, and Eigen.
 
+## Random polyhedral graphs
+
+Run `make random` to generate and display a fresh 10-vertex graph. To save
+the viewer without opening a browser, run `make bin/random` followed by
+`./bin/random --export random.html`. The file is written to `out/random.html`.
+
+```cpp
+#include "Graphs/Interfaces/RandomGraph.h"
+
+PlanarEmbedding graph = randomGraph(12);
+```
+
+`randomGraph(n)` starts with the tetrahedron and grows to exactly `n` vertices
+(`n >= 4`). It reverses the [simplified Y–Δ and Δ–Y reductions](https://www.cambridge.org/core/journals/proceedings-of-the-royal-society-of-edinburgh-section-a-mathematics/article/tropical-graph-curves/38D90E4E5EBD6CAB73F68DA8B155EF49)
+described in section 5.
+
+- On a triangular face, add a Y and keep enough rim edges for every corner
+  to retain degree at least three.
+- At a degree-three vertex, subdivide two or three spokes and replace the
+  Y with a triangle. This adds one or two vertices.
+
+The generator uses `std::random_device` directly and computes a Tutte embedding
+of the result. The moves are random, so some graphs are more likely than others.
+
+`make test` runs both Herschel and the random graph test. Run
+`./bin/random --headless` to repeat just the random checks.
+
 ## Export the drawing
 
 - Linux `./bin/steinitz --export my-graph.html`

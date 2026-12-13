@@ -14,7 +14,7 @@ class PlanarEmbedding {
 
     private:
 
-        int numExteriorVertices;
+        int numExteriorVertices = 0;
 
         vector<vector<int>> adjacencyList;
         vector<array<double, 3>> vertices;

@@ -26,10 +26,11 @@ BIN_DIR := bin
 # ==========================================
 
 # Find all .cpp files
-SRCS := $(shell find $(SRC_DIR) -name "*.cpp") test/herschel.cpp
+SRCS := $(shell find $(SRC_DIR) -name "*.cpp")
 
 # Create Object list
 OBJS := $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
+TEST_OBJS := $(OBJ_DIR)/test/herschel.o $(OBJ_DIR)/test/random.o
 
 # Auto-discover "Interfaces" folders for headers
 INC_DIRS := $(shell find $(SRC_DIR) -type d -name "Interfaces")
@@ -44,19 +45,26 @@ INC_FLAGS := $(addprefix -I,$(INC_DIRS))
 
 all: $(BIN_DIR)/$(TARGET_EXEC)
 
-test: $(BIN_DIR)/$(TARGET_EXEC)
+test: $(BIN_DIR)/$(TARGET_EXEC) $(BIN_DIR)/random
 	$< --headless
+	$(BIN_DIR)/random --headless
 
 herschel: $(BIN_DIR)/$(TARGET_EXEC)
+	$<
+
+random: $(BIN_DIR)/random
 	$<
 
 export: $(BIN_DIR)/$(TARGET_EXEC)
 	$< --export steinitz.html
 
-$(BIN_DIR)/$(TARGET_EXEC): $(OBJS)
+$(BIN_DIR)/$(TARGET_EXEC): $(OBJS) $(OBJ_DIR)/test/herschel.o
+$(BIN_DIR)/random: $(OBJS) $(OBJ_DIR)/test/random.o
+
+$(BIN_DIR)/$(TARGET_EXEC) $(BIN_DIR)/random:
 	@mkdir -p $(dir $@)
 	@echo "Linking $@"
-	$(CXX) $(OBJS) -o $@ $(LDFLAGS)
+	$(CXX) $^ -o $@ $(LDFLAGS)
 
 $(OBJ_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)
@@ -68,6 +76,6 @@ clean:
 	rm -rf $(OBJ_DIR) $(BIN_DIR)
 	rm -f out/steinitz.html
 
--include $(OBJS:.o=.d)
+-include $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
-.PHONY: all clean test herschel export
+.PHONY: all clean test herschel random export

@@ -1,22 +1,11 @@
 #include "Graphs/Interfaces/SimpleGraph.h"
-#include "Graphs/Interfaces/PlanarEmbedding.h"
-#include "CirclePacking/Interfaces/CirclePacking.h"
 #include "CirclePacking/Interfaces/PackingDisplay.h"
 #include "CirclePacking/Interfaces/SteinitzPolyhedron.h"
-#include "DCEL/Interfaces/Face.h"
-#include "DCEL/Interfaces/HalfEdge.h"
-#include "DCEL/Interfaces/Vertex.h"
+#include "PolyhedronChecks.h"
 
-#include <Eigen/Dense>
-#include <algorithm>
 #include <array>
-#include <cmath>
-#include <functional>
 #include <iostream>
-#include <stdexcept>
 #include <string_view>
-
-using Eigen::Vector3d;
 
 PlanarEmbedding herschelGraph() {
 
@@ -49,81 +38,6 @@ PlanarEmbedding herschelGraph() {
     };
 
     return PlanarEmbedding(herschel, enneahedron);
-}
-
-constexpr double tolerance = 1e-9;
-
-void check(bool condition, const char* message) {
-    if (!condition) throw std::runtime_error(message);
-}
-
-Vector3d position(Vertex* vertex) {
-    return Vector3d(vertex->position.data());
-}
-
-void checkPacking(const CirclePacking& packing, const PlanarEmbedding& graph) {
-    check(packing.vertices.size() == 11 && packing.edges.size() == 36 && packing.faces.size() == 9,
-          "Expected 11 vertices, 18 edges and 9 faces");
-    for (Vertex* vertex : packing.exteriorVertices) {
-        check(vertex->leaving->face == packing.exteriorFace, "Broken exterior cycle");
-    }
-    for (HalfEdge* edge : packing.edges) {
-        check(edge->twin->twin == edge && edge->next->origin == edge->twin->origin,
-              "Broken half-edge");
-    }
-    for (int i=0 ; i<graph.order() ; i++) {
-        auto neighbors = graph.neighbors(i);
-        Vertex* a = packing.vertices[i];
-        for (int j=i+1 ; j<graph.order() ; j++) {
-            Vertex* b = packing.vertices[j];
-            double sum = packing.getRadius(a) + packing.getRadius(b);
-            double gap = (position(a) - position(b)).norm()/sum - 1;
-            if (std::find(neighbors.begin(), neighbors.end(), j) != neighbors.end()) {
-                check(std::abs(gap) < tolerance, "Missing planar tangency");
-            } else {
-                check(gap > tolerance, "Nonadjacent disks touch or overlap");
-            }
-        }
-    }
-}
-
-double checkPolyhedron(const CirclePacking& packing) {
-    // Recover the actual contacts from the 3D segments, independently of
-    // the planar input to the centering algorithm.
-    Vector3d sum = Vector3d::Zero();
-    int count = 0;
-    for (HalfEdge* edge : packing.edges) {
-        if (std::less<HalfEdge*>()(edge->twin, edge)) continue;
-        Vector3d a = position(edge->origin);
-        Vector3d direction = position(edge->twin->origin) - a;
-        double t = -a.dot(direction)/direction.squaredNorm();
-        check(t > 0 && t < 1, "Tangency outside edge segment");
-        Vector3d contact = a + t*direction;
-        check(std::abs(contact.norm() - 1) < tolerance, "Edge misses the unit sphere");
-        sum += contact;
-        count++;
-    }
-    check(count == 18, "Expected 18 distinct edge contacts");
-    double centroidError = sum.norm()/count;
-    check(centroidError < tolerance, "Springborn contact centroid is off center");
-
-    for (Face* face : packing.faces) {
-        auto corners = face->vertices();
-        check(corners.size() == 4, "Expected a quadrilateral");
-        Vector3d normal(face->normal().data());
-        Vector3d first = position(corners.front());
-        double side = 0;
-        for (Vertex* vertex : packing.vertices) {
-            double distance = normal.dot(position(vertex) - first);
-            if (std::find(corners.begin(), corners.end(), vertex) != corners.end()) {
-                check(std::abs(distance) < tolerance, "Nonplanar face");
-            } else {
-                if (side == 0) side = std::copysign(1.0, distance);
-                check(side*distance > tolerance, "Face is not a strict supporting plane");
-            }
-        }
-    }
-    return centroidError;
 }
 
 // Each permutation exchanges the labels on opposite sides of a mirror.
@@ -159,6 +73,11 @@ int main(int argc, char** argv) try {
         packing.pack();
         check(vertices == packing.vertices && edges == packing.edges, "Fan changed the original graph");
         checkPacking(packing, graph);
+        check(packing.vertices.size() == 11 && packing.edges.size() == 36 && packing.faces.size() == 9,
+              "Expected 11 vertices, 18 edges and 9 faces");
+        for (Face* face : packing.faces) {
+            check(face->numSides() == 4, "Expected a quadrilateral");
+        }
 
         PackingDisplay view(packing);
         SteinitzPolyhedron polyhedron(packing);
