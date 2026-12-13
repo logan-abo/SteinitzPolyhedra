@@ -30,6 +30,8 @@ make random
 make bin/random
 ./bin/random --export random.html
 ./bin/random --headless
+./bin/random --vertices 20
+./bin/random --vertices 20 --export random.html
 ```
 
 ## Export the drawing

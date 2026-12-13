@@ -5,6 +5,7 @@
 #include "PolyhedronChecks.h"
 
 #include <iostream>
+#include <charconv>
 #include <string_view>
 
 // This packing used to lose both pentagonal faces and the exterior hexagon.
@@ -62,11 +63,25 @@ void checkGraph(const PlanarEmbedding& graph, int order) {
 }
 
 int main(int argc, char** argv) try {
-    const bool headless = argc == 2 && std::string_view(argv[1]) == "--headless";
-    const bool exporting = argc == 3 && std::string_view(argv[1]) == "--export";
-    if (!headless && !exporting && argc != 1) {
-        std::cerr << "Usage: " << argv[0] << " [--headless | --export FILE.html]\n";
-        return 1;
+    bool headless = false;
+    const char* exportFile = nullptr;
+    int order = 10;
+    for (int i=1 ; i<argc ; i++) {
+        std::string_view option(argv[i]);
+        if (option == "--vertices" && i+1 < argc) {
+            std::string_view value(argv[++i]);
+            auto result = std::from_chars(value.data(), value.data()+value.size(), order);
+            if (result.ec != std::errc{} || result.ptr != value.data()+value.size() || order < 4) {
+                throw std::invalid_argument("--vertices requires an integer of at least 4");
+            }
+        } else if (option == "--headless" && !exportFile) {
+            headless = true;
+        } else if (option == "--export" && i+1 < argc && !headless) {
+            exportFile = argv[++i];
+        } else {
+            throw std::invalid_argument(
+                "Usage: random [--vertices N] [--headless | --export FILE.html]");
+        }
     }
 
     if (headless) {
@@ -83,7 +98,6 @@ int main(int argc, char** argv) try {
         for (int n : {4, 5, 6, 16, 32}) checkGraph(randomGraph(n), n);
     }
 
-    constexpr int order = 10;
     PlanarEmbedding graph = randomGraph(order);
     checkGraph(graph, order);
     CirclePacking packing(graph);
@@ -98,7 +112,7 @@ int main(int argc, char** argv) try {
     view.setPolyhedron(packing);
     double error = checkPolyhedron(packing);
 
-    if (exporting) view.exportHtml(argv[2]);
+    if (exportFile) view.exportHtml(exportFile);
     else if (!headless) view.display();
 
     std::cout << "Random graph passed (" << graph.order() << " vertices, " << graph.size()
