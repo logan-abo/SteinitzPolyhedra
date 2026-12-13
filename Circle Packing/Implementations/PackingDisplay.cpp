@@ -1,171 +1,77 @@
-#include <iostream>
-#include <fstream>
-#include <vector>
-#include <array>
-#include <iostream>
-
-#include <SFML/Graphics.hpp>
-
-#include "../../Graphs/Interfaces/PlanarEmbedding.h"
-#include "../../DCEL/Interfaces/Vertex.h"
-#include "../../DCEL/Interfaces/HalfEdge.h"
-#include "../../DCEL/Interfaces/DCEL.h"
 #include "../Interfaces/PackingDisplay.h"
 #include "../Interfaces/CirclePacking.h"
-#include "../Interfaces/Circle.h"
+#include "../../DCEL/Interfaces/DCEL.h"
+#include "../../DCEL/Interfaces/Face.h"
+#include "../../DCEL/Interfaces/HalfEdge.h"
+#include "../../DCEL/Interfaces/Vertex.h"
 
-using std::vector;
-using std::array;
+#include <Eigen/Dense>
+#include <cmath>
+#include <type_traits>
 
+namespace {
 
-PackingDisplay::PackingDisplay(CirclePacking& obj) :
-    scale(300), 
-    width(1000), 
-    height(850) {
-    
-    object = &obj;
-
-    computeShapes();
+// Planar-GUI wraps a DCEL. The newer CirclePacking inherits from it and
+// stores the radii on CircleVertex. Keep that distinction at the input.
+template<class Packing>
+const DCEL& graphOf(const Packing& packing) {
+    if constexpr (std::is_base_of_v<DCEL, Packing>) return packing;
+    else return *packing.object;
 }
 
-
-void PackingDisplay::computeShapes() {
-
-    circleShapes.clear();
-
-    for (int i=0 ; i<object->centers.size() ; i++) {
-
-        double radius = object->centers[i]->radius * scale;
-        array<double, 2> center = toWindowCoords({object->centers[i]->position[0],
-                                                  object->centers[i]->position[1]});
-
-        // FLIP ACROSS Y=X
-        sf::Vector2f position(
-            center[0]-radius, center[1]-radius
-        );
-
-        sf::CircleShape drawableCircle(radius);
-
-        drawableCircle.setPosition(position);
-
-        drawableCircle.setOutlineThickness(1);
-        drawableCircle.setOutlineColor(sf::Color::Black);
-        drawableCircle.setFillColor(sf::Color::Transparent);
-
-        circleShapes.push_back(drawableCircle);
-
-        // return;
-    }
+template<class Packing, class V>
+double radiusOf(const Packing& packing, V* vertex) {
+    if constexpr (std::is_base_of_v<DCEL, Packing>) return packing.getRadius(vertex);
+    else return vertex->radius;
 }
 
+void addFaceCircle(viewer::Scene& scene, const CirclePacking& packing, Face& face) {
+    // The dual circle passes through the contacts along the face boundary.
+    // Center the coordinates before fitting so small circles stay accurate.
+    const auto edges = face.edges();
+    if (edges.size() < 3) return;
 
-void PackingDisplay::display() {
-
-    sf::RenderWindow window(sf::VideoMode({width, height}), "Circle Packing");
-
-    while (window.isOpen()) {
-
-        while (const std::optional event = window.pollEvent()) {
-
-            if (event->is<sf::Event::Closed>()) {
-                window.close();
-            }
+    Eigen::MatrixX2d contacts(edges.size(), 2);
+    for (std::size_t i = 0; i < edges.size(); ++i) {
+        auto* a = edges[i]->origin;
+        auto* b = edges[i]->twin->origin;
+        const double ra = radiusOf(packing, a), rb = radiusOf(packing, b);
+        if (!(ra > 0 && rb > 0)) return;
+        for (int k = 0; k < 2; ++k) {
+            contacts(i, k) = (rb * a->position[k] + ra * b->position[k]) / (ra + rb);
         }
-
-        window.clear(sf::Color::White);
-
-        //Display circle Packing
-        for (const sf::CircleShape& circle : circleShapes) {
-
-            window.draw(circle);
-
-        }
-
-        //Display underlying graph of circle centers
-        for (Face* face : object->object->faces) {
-
-            HalfEdge* start = face->edge;
-            HalfEdge* current = start;
-
-            sf::ConvexShape convex;
-            convex.setOutlineThickness(1);
-            convex.setOutlineColor(sf::Color::Black);
-            convex.setFillColor(sf::Color::Transparent);
-
-            vector<array<double, 2>> points;
-
-            do {
-
-                points.push_back(toWindowCoords({current->origin->position[0],current->origin->position[1]}));
-                current = current->next;
-
-            } while ( current != start );
-
-            convex.setPointCount(points.size());
-
-            // FLIP ACROSS Y=X
-            for (int i=0 ; i<points.size() ; i++) {
-                convex.setPoint(i, {points[i][0], points[i][1]});
-            }
-
-            window.draw(convex);
-
-        }
-
-        //Display Incircles
-        // for (const Face* face : object->object->faces) {
-
-        //     double radius = face->inradius * scale;
-
-        //     double a = face->edge->length();
-        //     double b = face->edge->next->length();
-        //     double c = face->edge->next->next->length();
-
-        //     auto oa = face->edge->next->next->origin->position;
-        //     auto ob = face->edge->origin->position;
-        //     auto oc = face->edge->next->origin->position;
-
-        //     array<double, 2> center = {(a*oa[0] + b*ob[0] + c*oc[0]) / (a+b+c), (a*oa[1] + b*ob[1] + c*oc[1]) / (a+b+c)};
-
-        //     center = toWindowCoords(center);
-
-        //     // array<double, 3> center = toWindowCoords(face->centroid());
-        //     sf::Vector2f position(
-        //         center[1]-radius, center[0]-radius
-        //     );
-
-        //     sf::CircleShape drawableCircle(radius);
-
-        //     drawableCircle.setPosition(position);
-
-        //     drawableCircle.setOutlineThickness(1);
-        //     drawableCircle.setOutlineColor(sf::Color::Black);
-        //     drawableCircle.setFillColor(sf::Color::Transparent);
-
-        //     window.draw(drawableCircle);
-
-        // }
-
-        window.display();
     }
 
+    const Eigen::RowVector2d mean = contacts.colwise().mean();
+    contacts.rowwise() -= mean;
+    // 2 p . offset = |p|^2 + constant. Centering cancels the constant
+    // in the least-squares solve for non-cyclic polygonal faces.
+    const auto qr = contacts.colPivHouseholderQr();
+    if (qr.rank() < 2) return;
+    const Eigen::RowVector2d offset = qr.solve(contacts.rowwise().squaredNorm()).transpose() / 2;
+    const auto center = mean + offset;
+    const Eigen::VectorXd distances = (contacts.rowwise() - offset).rowwise().norm();
+    const double radius = edges.size() == 3 && face.inradius > 0
+        ? face.inradius : distances.mean();
+    // Some boundaries (notably an unbounded face) have no common
+    // contact circle. Don't draw a ring that cuts through the packing.
+    if ((distances.array() - radius).abs().maxCoeff() > 1e-3 * radius) return;
+    scene.dual.push_back({center.x(), center.y(), radius});
 }
 
+} // namespace
 
-array<double, 2> PackingDisplay::toWindowCoords(array<double, 2> coords) {
+PackingDisplay::PackingDisplay(CirclePacking& packing) : scene(graphOf(packing)) {
+    const auto& graph = graphOf(packing);
+    for (std::size_t i = 0; i < graph.vertices.size(); ++i) {
+        auto& [x, y, r] = scene.planar[i];
+        r = radiusOf(packing, graph.vertices[i]);
 
-    double x = scale * coords[0] + (width/2.0);
-    double y = -scale * coords[1] + (height/2.0);
-
-    return {x, y};
-
-}
-
-array<double, 2> PackingDisplay::toObjectCoords(array<double, 2> coords) {
-
-    double x = (coords[0] - (width/2.0)) / scale;
-    double y = -(coords[1] - (height/2.0)) / scale;
-
-    return {x, y};
-
+        // Inverse stereographic projection (Circle::mapAt). The mapped
+        // rim lies on the unit sphere in the plane apex . point = 1.
+        const double power = x*x + y*y - r*r;
+        const double d = power + 1;
+        scene.apices.push_back({2*x/d, 2*y/d, (power-1)/d});
+    }
+    for (auto* face : graph.faces) addFaceCircle(scene, packing, *face);
 }

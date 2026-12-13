@@ -18,6 +18,7 @@
                 "DCEL/Implementations/HalfEdge.cpp",
                 "DCEL/Implementations/Face.cpp",
                 "DCEL/Implementations/ObjectViewer.cpp",
+                "Viewer/Scene.cpp",
 
                 "Graphs/Implementations/SimpleGraph.cpp",
                 "Graphs/Implementations/PlanarEmbedding.cpp",
@@ -29,20 +30,11 @@
                 //Include directories
                 "-IDCEL/Interfaces",
                 "-IGraphs/Interfaces",
-                "-ICircle\\ Packing/Interfaces",
-                "-IC:/SFML/SFML-3.0.2/include",
+                "-ICircle Packing/Interfaces",
                 "-IC:/eigen-5.0.0",
 
-                //Library directories
-                "-LC:/SFML/SFML-3.0.2/lib",
-
-                //SFML libraries
-                "-lsfml-graphics",
-                "-lsfml-window",
-                "-lsfml-system",
-
                 "-o",
-                "bin/main_test.exe"
+                "bin/steinitz.exe"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"

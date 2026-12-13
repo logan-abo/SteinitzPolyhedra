@@ -5,7 +5,7 @@
             "name": "Run DCEL project",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/bin/main_test.exe",
+            "program": "${workspaceFolder}/bin/steinitz.exe",
             "args": [],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}/bin",

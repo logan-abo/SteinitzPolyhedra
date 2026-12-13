@@ -1,40 +1,18 @@
-#ifndef PACKINGDISPLAY_H
-#define PACKINGDISPLAY_H
+#pragma once
 
-#include <vector>
-#include <array>
-
-using std::vector;
-using std::array;
-
-#include <SFML/Graphics.hpp>
-
+#include "../../Viewer/Scene.h"
 
 class CirclePacking;
 
-class PackingDisplay {    
+class PackingDisplay {
+public:
+    // Capture the flat packing before SteinitzPolyhedron relocates its vertices.
+    explicit PackingDisplay(CirclePacking& obj);
+    void setPolyhedron(const DCEL& projected) { scene.project(projected); }
 
-    private:
+    void display() const { scene.display(); }
+    void exportHtml(const std::filesystem::path& file) const { scene.exportHtml(file); }
 
-        double scale;
-
-        int width;
-        int height;
-
-        array<double, 2> toWindowCoords(array<double, 2> coord);
-        array<double, 2> toObjectCoords(array<double, 2> coord);
-
-        void computeShapes();
-
-        CirclePacking* object;
-        vector<sf::CircleShape> circleShapes;
-
-    public:
-
-        PackingDisplay(CirclePacking& obj);
-
-        void display();
-
+private:
+    viewer::Scene scene;
 };
-
-#endif

@@ -1,10 +1,8 @@
-#include "DCEL/Interfaces/ObjectViewer.h"
 #include "DCEL/Interfaces/DCEL.h"
 
 #include "Graphs/Interfaces/SimpleGraph.h"
 #include "Graphs/Interfaces/PlanarEmbedding.h"
 
-#include "Circle Packing/Interfaces/Circle.h"
 #include "Circle Packing/Interfaces/CirclePacking.h"
 #include "Circle Packing/Interfaces/PackingDisplay.h"
 
@@ -57,15 +55,7 @@ int main() {
     // Create DCEL Structure of plane graph
     DCEL embed(planar); 
 
-    // Graph GUI for modification
-    ObjectViewer viewWindow(embed);
-    viewWindow.display();
-    
-    // Pack the modified graph
     CirclePacking packingAttempt1(embed);
-
-    // Display circle packing
     PackingDisplay packingDisplay(packingAttempt1);
     packingDisplay.display();
-
 }

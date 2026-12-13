@@ -1,45 +1,21 @@
-#ifndef OBJECTVIEWER_H
-#define OBJECTVIEWER_H
+#pragma once
 
-#include <vector>
-#include <array>
-
-using std::vector;
-using std::array;
-
-#include <SFML/Graphics.hpp>
+#include <filesystem>
 
 class DCEL;
-class Face;
 
 class ObjectViewer {
+public:
+    explicit ObjectViewer(DCEL& obj) : object(obj) {}
 
-    private:
+    void display() const;
+    void exportHtml(const std::filesystem::path& file) const;
 
-        double scale;
+    // Also accept the projected DCEL used by the polyhedron branch.
+    bool rotating = false;
+    void setScale(double newScale) { scale = newScale; }
 
-        int width;
-        int height;
-
-        array<double, 3> toWindowCoords(array<double, 3> coords);
-        array<double, 3> toObjectCoords(array<double, 3> coords);
-
-        void recomputeDisplayObjects();
-        void computeFaces();
-        void computeIncircles();
-
-        void triangulate(int x, int y);
-
-        DCEL* object;
-        vector<sf::ConvexShape> faceShapes;
-        vector<sf::CircleShape> incircles;
-
-    public:
-
-        ObjectViewer(DCEL& obj);
-
-        void display();
-
+private:
+    DCEL& object;
+    double scale = 0;
 };
-
-#endif
