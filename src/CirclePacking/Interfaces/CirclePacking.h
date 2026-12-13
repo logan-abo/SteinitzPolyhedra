@@ -28,6 +28,8 @@ class CirclePacking : public DCEL {
         PlanarEmbedding* embedding;
 
         void sortVertices();
+        void refineDualPacking();
+        vector<array<double, 3>> dual;
 
         // To avoid mass templating
         ConductanceEdge* cast(HalfEdge* edge) const;
@@ -68,6 +70,9 @@ class CirclePacking : public DCEL {
         double getRadius(Vertex* vertex) const;
 
         void pack();
+
+        // Planar (x, y, radius) in face order, including the exterior.
+        const vector<array<double, 3>>& dualCircles() const { return dual; }
 
         array<double, 3> tangencyPoint(HalfEdge* edge);
 

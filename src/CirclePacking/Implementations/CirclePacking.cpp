@@ -89,6 +89,7 @@ CirclePacking::CirclePacking(const PlanarEmbedding& planeGraph) {
 //      Calculate aim ofevery vertex (2PI if interior, sum of sector angles if exterior)
 //      Use this to calculate effective radius of every vertex
 void CirclePacking::pack() {
+    dual.clear();
 
     vector<Vertex*> originalOrder = vertices;
     for (Vertex* vertex : vertices) vertex->position[2] = 0;
@@ -141,6 +142,8 @@ void CirclePacking::pack() {
         throw std::runtime_error("Circle packing did not converge in " +
                                  std::to_string(iterationLimit) + " iterations");
     }
+    // Fan tangencies alone do not put a polygon's contacts on one circle.
+    refineDualPacking();
 }
 
 

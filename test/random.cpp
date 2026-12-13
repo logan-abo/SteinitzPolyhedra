@@ -1,10 +1,25 @@
 #include "Graphs/Interfaces/RandomGraph.h"
+#include "Graphs/Interfaces/SimpleGraph.h"
 #include "CirclePacking/Interfaces/PackingDisplay.h"
 #include "CirclePacking/Interfaces/SteinitzPolyhedron.h"
 #include "PolyhedronChecks.h"
 
 #include <iostream>
 #include <string_view>
+
+// This packing used to lose both pentagonal faces and the exterior hexagon.
+PlanarEmbedding dualRegressionGraph() {
+    vector<vector<int>> adjacency(10, vector<int>(10));
+    const int edges[][2] = {
+        {0,3}, {0,6}, {0,2}, {1,8}, {1,7}, {1,9}, {2,5}, {2,3}, {2,7},
+        {3,6}, {3,5}, {3,4}, {4,5}, {4,8}, {6,9}, {7,8}, {7,9}
+    };
+    for (const auto& [a, b] : edges) adjacency[a][b] = adjacency[b][a] = 1;
+    return PlanarEmbedding(SimpleGraph(adjacency), {
+        {-3,-2,0}, {7,0,0}, {-2,0,0}, {-7,0,0}, {-4,6,0},
+        {-3,2,0}, {-4,-6,0}, {1,0,0}, {3,6,0}, {3,-6,0}
+    });
+}
 
 void checkGraph(const PlanarEmbedding& graph, int order) {
     check(graph.order() == order, "Wrong vertex count");
@@ -61,6 +76,10 @@ int main(int argc, char** argv) try {
         } catch (const std::invalid_argument&) {
             // The smallest polyhedral graph is K4.
         }
+        auto regression = dualRegressionGraph();
+        CirclePacking packing(regression);
+        packing.pack();
+        checkPacking(packing, regression);
         for (int n : {4, 5, 6, 16, 32}) checkGraph(randomGraph(n), n);
     }
 

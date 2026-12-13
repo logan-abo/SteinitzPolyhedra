@@ -25,6 +25,17 @@ inline Vector3d position(Vertex* vertex) {
 }
 
 inline void checkPacking(const CirclePacking& packing, const PlanarEmbedding& graph) {
+    const auto& dual = packing.dualCircles();
+    check(dual.size() == packing.faces.size(), "Missing dual circle");
+    for (size_t i=0 ; i<dual.size() ; i++) {
+        auto [x, y, r] = dual[i];
+        check(r > 0, "Invalid dual radius");
+        for (Vertex* v : packing.faces[i]->vertices()) {
+            double distance = std::hypot(x-v->position[0], y-v->position[1]);
+            check(std::abs(distance - std::hypot(r, packing.getRadius(v))) < tolerance,
+                  "Dual circle is not orthogonal to its incident vertex circle");
+        }
+    }
     check(packing.vertices.size() == static_cast<size_t>(graph.order()) &&
           packing.edges.size() == static_cast<size_t>(2*graph.size()) &&
           packing.faces.size() == static_cast<size_t>(2 + graph.size() - graph.order()),
