@@ -25,31 +25,12 @@ Install the C/C++ extension, MinGW-w64 with GDB, and Eigen.
 
 ## Random polyhedral graphs
 
-Run `make random` to generate and display a fresh 10-vertex graph. To save
-the viewer without opening a browser, run `make bin/random` followed by
-`./bin/random --export random.html`. The file is written to `out/random.html`.
-
-```cpp
-#include "Graphs/Interfaces/RandomGraph.h"
-
-PlanarEmbedding graph = randomGraph(12);
+```sh
+make random
+make bin/random
+./bin/random --export random.html
+./bin/random --headless
 ```
-
-`randomGraph(n)` starts with the tetrahedron and grows to exactly `n` vertices
-(`n >= 4`). It reverses the [simplified Y–Δ and Δ–Y reductions](https://www.cambridge.org/core/journals/proceedings-of-the-royal-society-of-edinburgh-section-a-mathematics/article/tropical-graph-curves/38D90E4E5EBD6CAB73F68DA8B155EF49)
-described in section 5.
-
-- On a triangular face, add a Y and keep enough rim edges for every corner
-  to retain degree at least three.
-- At a degree-three vertex, subdivide two or three spokes and replace the
-  Y with a triangle. This adds one or two vertices.
-
-The generator uses `std::random_device` directly and computes a Tutte embedding
-with a face of maximum edge count on the exterior. A triangle is exterior
-only when every face is triangular. Some graphs are more likely than others.
-
-`make test` runs both Herschel and the random graph test. Run
-`./bin/random --headless` to repeat just the random checks.
 
 ## Export the drawing
 
@@ -78,6 +59,10 @@ view.exportHtml("steinitz.html");
 - Günter M. Ziegler (2004).
   [Convex Polytopes: Extremal Constructions and f-Vector Shapes](https://math.duke.edu/~ezra/PCMI2004/ziegler.jcp.pdf#page=12).
   Section 1.3 explains the circle-packing proof of Steinitz's theorem.
+
+- Madhusudan Manjunath (2025).
+  [Tropical graph curves](https://doi.org/10.1017/prm.2024.32).
+  Section 5 describes the Y–Δ and Δ–Y transformations used in [RandomGraph.cpp](src/Graphs/Implementations/RandomGraph.cpp).
 
 - Alexander I. Bobenko and Boris A. Springborn (2004).
   [Variational principles for circle patterns and Koebe's theorem](https://arxiv.org/abs/math/0203250).
