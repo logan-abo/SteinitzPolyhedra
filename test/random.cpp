@@ -38,6 +38,10 @@ void checkGraph(const PlanarEmbedding& graph, int order) {
     }
 
     DCEL dcel(graph);
+    int exteriorSides = dcel.exteriorFace->numSides();
+    for (Face* face : dcel.faces) {
+        check(face->numSides() <= exteriorSides, "Exterior face is not a largest face");
+    }
     check(order - graph.size() + static_cast<int>(dcel.faces.size()) == 2,
           "Nonplanar cyclic ordering");
 }

@@ -21,6 +21,7 @@
 #include <iostream>
 #include <chrono>
 #include <stdexcept>
+#include <string>
 
 using std::vector;
 using std::unordered_map;
@@ -111,7 +112,9 @@ void CirclePacking::pack() {
 
     // Check geometric tangency, including the closing edge of the boundary.
     bool tangent = false;
-    for (int i=0 ; i<500 ; i++) {
+    // With a variable boundary the exterior circles can converge more slowly.
+    const int iterationLimit = exteriorVertices.size() == 3 ? 500 : 2000;
+    for (int i=0 ; i<iterationLimit ; i++) {
 
         if (exteriorVertices.size() != 3) placeExteriorCircles();
         placeInteriorCircles();
@@ -135,7 +138,8 @@ void CirclePacking::pack() {
     }
     vertices.swap(originalOrder);
     if (!tangent) {
-        throw std::runtime_error("Circle packing did not converge in 500 iterations");
+        throw std::runtime_error("Circle packing did not converge in " +
+                                 std::to_string(iterationLimit) + " iterations");
     }
 }
 

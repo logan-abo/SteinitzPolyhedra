@@ -45,7 +45,8 @@ described in section 5.
   Y with a triangle. This adds one or two vertices.
 
 The generator uses `std::random_device` directly and computes a Tutte embedding
-of the result. The moves are random, so some graphs are more likely than others.
+with a face of maximum edge count on the exterior. A triangle is exterior
+only when every face is triangular. Some graphs are more likely than others.
 
 `make test` runs both Herschel and the random graph test. Run
 `./bin/random --headless` to repeat just the random checks.

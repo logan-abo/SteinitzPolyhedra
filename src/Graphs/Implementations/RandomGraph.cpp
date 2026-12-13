@@ -133,12 +133,12 @@ PlanarEmbedding embed(const Faces& faces, int order) {
     }
     SimpleGraph graph(adjacency);
 
-    // Prefer a triangle for CirclePacking's fixed exterior circles. If
-    // rounding changes the rotation, spread the drawing over a larger rim.
-    auto [small, large] = std::minmax_element(faces.begin(), faces.end(),
+    // If rounding changes the rotation, try another equally long boundary.
+    auto largest = std::max_element(faces.begin(), faces.end(),
         [](const Boundary& a, const Boundary& b) { return a.size() < b.size(); });
-    for (auto outer : {small, large}) {
-        PlanarEmbedding result = tutteEmbedding(graph, *outer);
+    for (const Boundary& outer : faces) {
+        if (outer.size() != largest->size()) continue;
+        PlanarEmbedding result = tutteEmbedding(graph, outer);
         if (preservesFaces(result, faces)) return result;
     }
     throw std::runtime_error("Insufficient precision for the planar embedding");
